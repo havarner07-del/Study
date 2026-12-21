@@ -27,15 +27,17 @@ input,textarea{font-family:inherit;font-size:16px;line-height:1.5;color:var(--in
 textarea{resize:vertical}label{font-weight:600;display:block}label>*{margin-top:5px;font-weight:400}
 input[type=checkbox]{width:24px;height:24px;min-height:0;margin:10px 0;accent-color:var(--acc)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
-.subs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin:18px 0 34px}
-.sub,.sub:hover:not(:disabled){position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:clamp(340px,56vh,520px);text-align:left;color:var(--ink);background:none;border:0;padding:0 34px 15%}
-.sub>*{position:relative}.sub .rock{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.rock polygon{stroke:#c3d0d8;stroke-opacity:.8;stroke-width:1;vector-effect:non-scaling-stroke;transition:transform .45s cubic-bezier(.1,.8,.2,1)}
-.sub:hover .rock polygon,.sub:focus-visible .rock polygon{transform:translate(var(--x),var(--y))}
-.sub .art{position:absolute;top:17%;left:50%;width:min(56%,140px);transform:translateX(-50%);fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linejoin:round}
-.sub b{font-weight:500;font-size:clamp(23px,2.4vw,31px);line-height:1.15}.sub span{font-weight:400;font-size:16px;margin-top:2px}
-.sync{height:3px;background:#0f161b38;margin-top:12px}.sync i{display:block;height:100%;background:var(--acc)}
-@media(max-width:760px){.subs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.sub,.sub:hover:not(:disabled){height:236px;padding:0 20px 34px}.sub .art{top:15%;width:84px}}
+/* Four rings on the points of an X. --d is the ring size, --l the room for the label under it. */
+.subs{--d:clamp(124px,37vw,216px);--l:62px;position:relative;width:min(100%,690px);height:clamp(452px,68vh,620px);margin:18px auto 34px}
+.cross{position:absolute;inset:calc(var(--d)/2) calc(var(--d)/2) calc(var(--d)/2 + var(--l));display:grid;place-items:center}
+.cross svg{position:absolute;inset:0;width:100%;height:100%}.cross polygon{stroke:#c3d0d8;stroke-width:1;vector-effect:non-scaling-stroke}
+.hub,.hub:hover:not(:disabled){position:relative;width:92px;height:92px;border-radius:50%;padding:0;background:var(--ice);border:1.5px solid var(--acc);box-shadow:0 0 0 7px #fff,0 0 0 8.5px var(--edge);font-weight:500;color:var(--ink)}.hub b{display:block;font-size:30px;line-height:1;font-weight:400}
+.sub,.sub:hover:not(:disabled){position:absolute;width:var(--d);height:calc(var(--d) + var(--l));padding:0;background:none;border:0;color:var(--ink);display:flex;flex-direction:column;align-items:center;text-align:center;white-space:nowrap}
+.sub:nth-of-type(odd){left:0}.sub:nth-of-type(even){right:0}.sub:nth-of-type(-n+2){top:0}.sub:nth-of-type(n+3){bottom:0}
+.sub svg{width:var(--d);height:var(--d);flex:none;overflow:visible;fill:none;stroke:var(--ink)}
+.sub polygon{stroke:#c3d0d8;transition:transform .45s cubic-bezier(.1,.8,.2,1)}.sub:hover polygon,.sub:focus-visible polygon{transform:translate(var(--x),var(--y))}
+.sub .spin{transform-origin:100px 100px;animation:spin 50s linear infinite}.sub:nth-of-type(even) .spin{animation-direction:reverse}@keyframes spin{to{transform:rotate(1turn)}}
+.sub b{font-weight:500;font-size:clamp(21px,2.4vw,28px);line-height:1.15;margin-top:6px}.sub span{font-weight:400;font-size:16px}
 .ix{position:relative;isolation:isolate;width:100%;background:var(--panel);border:1px solid var(--line);min-height:300px;padding:0 24px 56px}
 .ix:after{content:"";position:absolute;z-index:-1;right:-12px;bottom:-16px;width:min(62%,300px);height:150px;background:var(--rock) 0 0/100% 100% no-repeat}
 .ix small{display:block;height:54px;line-height:54px;font-size:16px;border-bottom:1px solid var(--line);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -53,6 +55,7 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1.5px solid var(--line);padd
 #ex{white-space:pre-wrap;background:var(--panel);padding:16px;margin-top:16px}#ex:empty{display:none}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;color:var(--ink);border:1.5px solid var(--edge);padding:6px 8px 6px 16px;display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 24px)}#toast:empty{display:none}#toast button{background:none;color:inherit;border:0;text-decoration:underline}
 #note:not(:empty){max-width:1120px;margin:auto;padding:0 16px}
+@media(max-width:380px){claude-header{gap:6px}claude-header button{padding-inline:8px;font-size:15px}button#home{font-size:18px}}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><canvas id="void" aria-hidden="true"></canvas>
@@ -95,8 +98,11 @@ const facets=(seed,nx,ny)=>{const R=rng(seed),P=[];
   for(let j=0;j<=ny;j++){const inset=(j===0||j===ny)?16:(j%2?0:7);for(let i=0;i<=nx;i++){const e=i===0?inset:i===nx?-inset:0;P.push([100*i/nx+e+(R()-.5)*(i===0||i===nx?8:18),100*j/ny+(R()-.5)*(j===0||j===ny?9:12)])}}
   const T=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;for(const t of R()<.5?[[a,b,c],[b,d,c]]:[[a,b,d],[a,d,c]]){const p=t.map(k=>P[k]),x=(p[0][0]+p[1][0]+p[2][0])/3-50,y=(p[0][1]+p[1][1]+p[2][1])/3-50,edge=Math.max(Math.abs(x),Math.abs(y))/50,g=Math.round(255-R()**1.6*(edge>.55?46:16)-(x+y>25?6:0));T.push({p,x,y,g})}}
   return T};
-const rockCache={},rgb=g=>`rgb(${g-5},${g-1},${Math.min(255,g+2)})`,pts=p=>p.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');
-const rock=(seed,nx,ny)=>rockCache[seed]??=`<svg class="rock" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${facets(seed,nx,ny).map(t=>`<polygon points="${pts(t.p)}" fill="${rgb(t.g)}" style="--x:${(t.x*.13).toFixed(1)}px;--y:${(t.y*.07).toFixed(1)}px"/>`).join('')}</svg>`;
+const rgb=g=>`rgb(${g-5},${g-1},${Math.min(255,g+2)})`,pts=p=>p.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');
+// A subject ring: a crown of shards, a turning dashed ring, and an arc that fills as you learn the cards.
+const crown=seed=>{const R=rng(seed);return Array.from({length:22},(_,i)=>{const t=i*Math.PI/11+(R()-.5)*.2,w=.12+R()*.1,h=92+R()*14,at=(q,e)=>[100+q*Math.cos(e),100+q*Math.sin(e)];return`<polygon points="${pts([at(80,t-w),at(80,t+w),at(h,t+(R()-.5)*.2)])}" fill="${rgb(255-(R()*50|0))}" style="--x:${(Math.cos(t)*11).toFixed(1)}px;--y:${(Math.sin(t)*11).toFixed(1)}px"/>`}).join('')};
+const ring=(k,art,pct)=>`<svg viewBox="0 0 200 200" aria-hidden="true">${crown(k.length*31+k.charCodeAt(0))}<circle cx="100" cy="100" r="82" fill="#fff" stroke="#dbe5eb" stroke-width="6"/>${pct?`<circle cx="100" cy="100" r="82" stroke="#08699a" stroke-width="6" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 100 100)"/>`:''}<circle class="spin" cx="100" cy="100" r="71" stroke="#9fb0bb" stroke-width="1.6" pathLength="120" stroke-dasharray="22 3 2 3"/><circle cx="100" cy="100" r="64" stroke="#dbe5eb"/><g transform="translate(100 100) scale(.5) translate(-100 -100)" stroke-width="4.6" stroke-linejoin="round">${art}</g></svg>`;
+const CROSS='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+[[0,0],[100,0],[0,100],[100,100]].map(([x,y])=>{const u=x?1:-1,v=y?1:-1;return`<polygon points="${x},${y} 50,50 ${50+u*2.6},${50-v*2.6}" fill="#fff"/><polygon points="${x},${y} 50,50 ${50-u*2.6},${50+v*2.6}" fill="#dfe7ec"/>`}).join('')+'</svg>';
 {const T=facets(77,6,4).filter(t=>t.x+t.y>4+((t.p[0][0]*7|0)%14));
 document.documentElement.style.setProperty('--rock',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">${T.map(t=>`<polygon points="${pts(t.p)}" fill="${rgb(t.g-8)}" stroke="#fff" stroke-width=".5"/>`).join('')}</svg>`)}")`)}
 // The void: loose triangles and long crystals drifting toward the viewer, lit from the upper left.
@@ -139,8 +145,7 @@ const opts=(cur,ask)=>(ask?'<option value="">Choose a subject</option>':'')+Obje
 const V={
 home(){
   const n=allDue().length,un=inSub('none');
-  return `<h1>Choose a subject</h1><div class="subs">`+Object.entries(SUBS).map(([k,[name,art]])=>{const c=inSub(k).length,u=subDue(k).length;return `<button class="sub" data-do="subj" data-i="${k}">${rock(k.length*31+k.charCodeAt(0),3,6)}<svg class="art" viewBox="0 0 200 200" aria-hidden="true">${art}</svg><b>${name}</b><span>${!ready?'Loading':!c?'No decks yet':u?pl(u,'card')+' due':pl(c,'deck')+', caught up'}</span><div class="sync"><i style="width:${known(k)}%"></i></div></button>`}).join('')+`</div>`+
-  (n?`<div class="row"><button class="go" data-do="study">Review all ${pl(n,'due card')}</button></div>`:'')+(un.length?'<h2>Decks without a subject</h2><p>Open a deck to put it in one of the four subjects.</p>'+rows(un):'')},
+  return `<h1>Choose a subject</h1><div class="subs"><div class="cross">${CROSS}${n?`<button class="hub" data-do="study" aria-label="Review all ${pl(n,'due card')}"><b>${n}</b>due</button>`:''}</div>`+Object.entries(SUBS).map(([k,[name,art]])=>{const c=inSub(k).length,u=subDue(k).length;return `<button class="sub" data-do="subj" data-i="${k}">${ring(k,art,known(k))}<b>${name}</b><span>${!ready?'Loading':!c?'No decks yet':u?pl(u,'card')+' due':'Caught up'}</span></button>`}).join('')+'</div>'+(un.length?'<h2>Decks without a subject</h2><p>Open a deck to put it in one of the four subjects.</p>'+rows(un):'')},
 subj(){
   if(!ready)return `<h1>${subName(S.s)}</h1><p>Loading your decks.</p>`;
   const ds=inSub(S.s),n=subDue(S.s).length;

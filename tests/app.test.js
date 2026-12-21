@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();
-const c=await b.newContext({viewport:{width:390,height:800}});const p=await c.newPage();
+const c=await b.newContext({viewport:{width:390,height:800}});const p=await c.newPage();p.setDefaultTimeout(4000);
 p.on('pageerror',e=>console.log('ERR',e.message));
 await p.route(/googleapis|gstatic/,r=>r.abort());
 await p.addInitScript(()=>{ // mock db with frozen snapshots and latency
@@ -18,7 +18,7 @@ await p.fill('#q','Syntax');await p.fill('#a','Word order');await click('#add bu
 await p.locator('[data-do=del]').first().click();await w();ok('del',await p.locator('#list li').count()===8);await click('#toast button');await w();ok('undo',await p.locator('#list li').count()===9);
 await p.locator('[data-do=edit]').first().click();await p.fill('#ea','Changed');await click('[data-do=saveedit]');await w();ok('edit',(await t()).includes('Changed'));
 await click('[data-do=ren]');await p.fill('#ren','Terms');await click('#renf button');await w();ok('rename',(await p.innerText('h1'))==='Terms');
-await click('#home');await p.waitForTimeout(500);await wide('home');ok('9 due',(await t()).includes('9 cards due'));await click('.sub[data-i=army]');await w();
+await click('#home');await p.waitForTimeout(500);await wide('home');ok('9 due',(await p.innerText('.hub')).startsWith('9'));await click('.sub[data-i=army]');await w();
 await click('main .go');await p.keyboard.press(' ');await w();await click('[data-do=explain]');await w();ok('explain',(await p.innerText('#ex'))==='Because.');await wide('study');
 await p.keyboard.press('1');await click('[data-do=unrate]');await w();await p.keyboard.press('1');
 for(let i=0;i<9;i++){await p.keyboard.press(' ');await p.keyboard.press('2')}await w();
@@ -26,11 +26,12 @@ ok('done 9, 1 miss',/9/.test(await p.innerText('.n'))&&(await t()).includes('1 m
 ok('due moved',await p.evaluate(()=>Object.values(__st['data/users/u1/lists/cards']).every(c=>c.box===1)));
 await click('main .go');ok('back in Army, synced',(await p.innerText('h1'))==='Army'&&(await p.innerText('.n'))==='25%');
 await click('[data-do=quiz]');await p.waitForTimeout(450);await wide('quiz');
-for(let i=0;i<9;i++){await p.keyboard.press('1');await click('#next')}ok('score',/\/9/.test(await p.innerText('.n')));
+for(let i=0;i<9;i++){await p.keyboard.press('1');if(!i){await p.waitForTimeout(100);}await click('#next')}ok('score',/\/9/.test(await p.innerText('.n')));
 await click('#home');await click('claude-header [data-do=make]');await p.fill('#notes','a: 1\nb - 2');await click('[data-do=split]');ok('split',await p.locator('.g').count()===2);
 await click('[data-do=back]');ok('notes kept',(await p.inputValue('#notes')).startsWith('a: 1'));await click('[data-do=gen]');await w();ok('gen',await p.locator('.g').count()===2);await wide('check');
 await click('#keep .go');await w();ok('asks subject',(await p.innerText('#toast')).includes('Choose a subject'));await p.selectOption('#sub','math');await click('#keep .go');await w();ok('saved',await p.locator('#list li').count()===2&&await p.locator('main img').count()===0);
 await p.selectOption('#mv','science');await w();ok('moved',await p.evaluate(()=>Object.values(__st['data/users/u1']).some(d=>d.s==='science')));await click('[data-do=deldeck]');await w();ok('deck deleted',!(await t()).includes('Cells'));
 await click('#snd');const n0=await p.evaluate(()=>__fx);await click('#home');await w();ok('mute',n0===await p.evaluate(()=>__fx));
-await p.evaluate(()=>{__st['data/users/u1'].old={name:'Old',at:1}});await p.setViewportSize({width:1100,height:850});await p.waitForTimeout(500);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(300);await p.setViewportSize({width:780,height:800});await wide('780');await p.setViewportSize({width:360,height:700});await wide('360');
+await p.evaluate(()=>{__st['data/users/u1'].old={name:'Old',at:1}});await p.setViewportSize({width:1100,height:850});await p.waitForTimeout(500);await p.emulateMedia({colorScheme:'dark'});await p.waitForTimeout(300);await p.setViewportSize({width:780,height:800});await wide('780');await p.setViewportSize({width:360,height:640});await wide('360');
+ok('rings apart',await p.evaluate(()=>{const b=[...document.querySelectorAll('.sub,.hub')].map(e=>e.getBoundingClientRect());return b.every((x,i)=>b.every((y,j)=>i===j||x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top))}));
 await b.close()})().catch(e=>{console.log('CRASH',e.message);process.exit(1)});
