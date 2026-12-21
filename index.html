@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Study cards</title>
-<meta name="claude:search" content="A plain flashcard app in the style of Anki for Math, Army and Science. Each subject is split into units, and each unit has cards to study with spaced repetition, a multiple choice quiz and a page of reference notes. Cards can be typed, pasted as a list, or made from notes by Claude. Simple white or black page with a table of units.">
+<meta name="claude:search" content="A plain flashcard app in the style of Anki for Math, Army and Science. Each subject holds courses such as Calc I or Biology, each course is split into units, and each unit has cards to study with spaced repetition, a multiple choice quiz and a page of reference notes. Cards can be typed, pasted as a list, or made from notes by Claude. Simple white or black page with a table of units.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -53,20 +53,30 @@ const $=i=>document.getElementById(i),m=$('m'),esc=s=>String(s??'').replace(/[&<
 const pad=n=>String(n).padStart(2,'0'),day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const GAP=[0,1,3,7,14,30,60,120],pl=(n,w)=>n+' '+w+(n===1?'':'s'),newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-let decks=new Map(),cards=new Map(),S={v:'home'},ref=null,ready=false,sample=null,busy=null,tt;
+let decks=new Map(),cards=new Map(),courses=new Map(),S={v:'home'},ref=null,ready=false,sample=null,busy=null,tt;
 // The key is what gets saved on a deck, so keep it if you rename a subject.
 const SUBS={math:'Math',army:'Army',science:'Science'};
 const subOf=d=>d.s==='engineering'?'science':SUBS[d.s]?d.s:'';// Engineering decks from the first version live in Science.
 const subName=k=>SUBS[k]||'Unsorted';
 // Ready-made decks. Nothing is saved until the person taps Add.
 const NATO='Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ');
-const START={math:[['Formulas to know',[['Quadratic formula','x = (−b ± √(b² − 4ac)) / 2a'],['Slope between two points','m = (y₂ − y₁) / (x₂ − x₁)'],['Slope-intercept form of a line','y = mx + b'],['Pythagorean theorem','a² + b² = c²'],['Distance between two points','d = √((x₂ − x₁)² + (y₂ − y₁)²)'],['Area of a circle','A = πr²'],['Circumference of a circle','C = 2πr'],['Volume of a sphere','V = (4/3)πr³'],['Difference of squares','a² − b² = (a + b)(a − b)'],['Log of a product','log(xy) = log x + log y'],['Pythagorean identity in trigonometry','sin²θ + cos²θ = 1'],['Power rule for derivatives','The derivative of xⁿ is n·xⁿ⁻¹']]]],
-army:[['Phonetic alphabet',NATO.map(w=>[w[0],w])],['US Army enlisted ranks',[['E-1','Private (PVT)'],['E-2','Private (PV2)'],['E-3','Private First Class (PFC)'],['E-4','Specialist (SPC) or Corporal (CPL)'],['E-5','Sergeant (SGT)'],['E-6','Staff Sergeant (SSG)'],['E-7','Sergeant First Class (SFC)'],['E-8','Master Sergeant (MSG) or First Sergeant (1SG)'],['E-9','Sergeant Major (SGM), Command Sergeant Major (CSM) or Sergeant Major of the Army (SMA)']]],['US Army values',[['L in LDRSHIP','Loyalty'],['D in LDRSHIP','Duty'],['R in LDRSHIP','Respect'],['S in LDRSHIP','Selfless Service'],['H in LDRSHIP','Honor'],['I in LDRSHIP','Integrity'],['P in LDRSHIP','Personal Courage']]]],
-science:[['Science basics',[["Newton's second law",'Force = mass × acceleration (F = ma)'],["Ohm's law",'Voltage = current × resistance (V = IR)'],['Density','Mass divided by volume'],['Acceleration due to gravity on Earth','About 9.8 m/s²'],['Speed of light in a vacuum','About 3.00 × 10⁸ m/s'],["Avogadro's number",'About 6.022 × 10²³ particles per mole'],['Neutral pH at 25 °C','7'],['Ionic bond','Attraction between oppositely charged ions, formed when electrons transfer'],['Covalent bond','A bond where atoms share electrons'],['Mitosis','Cell division that makes two genetically identical cells'],['Meiosis','Cell division that makes four cells with half the chromosomes'],['Photosynthesis','Plants use light to turn carbon dioxide and water into sugar and oxygen']]]]};
+// Courses every subject starts with. Ones the person adds or removes are saved in lists/courses.
+const COURSES={math:['Algebra','Geometry','Trigonometry','Precalculus','Calc I','Calc II','Calc III','Statistics'],army:['General Knowledge','Radio','First Aid','Land Navigation','Weapons','Drill and Ceremony'],science:['Biology','Chemistry','Physics','Anatomy','Earth Science','Engineering']};
+const START={
+Algebra:[['Algebra formulas',[['Quadratic formula','x = (−b ± √(b² − 4ac)) / 2a'],['Slope between two points','m = (y₂ − y₁) / (x₂ − x₁)'],['Slope-intercept form of a line','y = mx + b'],['Distance between two points','d = √((x₂ − x₁)² + (y₂ − y₁)²)'],['Difference of squares','a² − b² = (a + b)(a − b)'],['Log of a product','log(xy) = log x + log y'],['Log of a power','log(xⁿ) = n·log x']]]],
+Geometry:[['Geometry formulas',[['Pythagorean theorem','a² + b² = c²'],['Area of a triangle','A = ½bh'],['Area of a circle','A = πr²'],['Circumference of a circle','C = 2πr'],['Volume of a cylinder','V = πr²h'],['Volume of a sphere','V = (4/3)πr³']]]],
+'Calc I':[['Derivative rules',[['Derivative of xⁿ','n·xⁿ⁻¹'],['Product rule: derivative of f·g','f′g + fg′'],['Quotient rule: derivative of f/g','(f′g − fg′) / g²'],['Chain rule: derivative of f(g(x))','f′(g(x))·g′(x)'],['Derivative of sin x','cos x'],['Derivative of cos x','−sin x'],['Derivative of tan x','sec² x'],['Derivative of eˣ','eˣ'],['Derivative of ln x','1/x']]]],
+'Calc II':[['Common integrals',[['∫ xⁿ dx, when n ≠ −1','xⁿ⁺¹ / (n + 1) + C'],['∫ 1/x dx','ln|x| + C'],['∫ eˣ dx','eˣ + C'],['∫ sin x dx','−cos x + C'],['∫ cos x dx','sin x + C'],['∫ sec² x dx','tan x + C'],['Integration by parts: ∫ u dv','uv − ∫ v du']]]],
+Radio:[['Phonetic alphabet',NATO.map(w=>[w[0],w])]],
+'General Knowledge':[['US Army enlisted ranks',[['E-1','Private (PVT)'],['E-2','Private (PV2)'],['E-3','Private First Class (PFC)'],['E-4','Specialist (SPC) or Corporal (CPL)'],['E-5','Sergeant (SGT)'],['E-6','Staff Sergeant (SSG)'],['E-7','Sergeant First Class (SFC)'],['E-8','Master Sergeant (MSG) or First Sergeant (1SG)'],['E-9','Sergeant Major (SGM), Command Sergeant Major (CSM) or Sergeant Major of the Army (SMA)']]],['US Army values',[['L in LDRSHIP','Loyalty'],['D in LDRSHIP','Duty'],['R in LDRSHIP','Respect'],['S in LDRSHIP','Selfless Service'],['H in LDRSHIP','Honor'],['I in LDRSHIP','Integrity'],['P in LDRSHIP','Personal Courage']]]],
+Biology:[['Cell basics',[['Mitosis','Cell division that makes two genetically identical cells'],['Meiosis','Cell division that makes four cells with half the chromosomes'],['Photosynthesis','Plants use light to turn carbon dioxide and water into sugar and oxygen'],['Mitochondria','Organelles that make most of the cell\'s ATP'],['Ribosome','Builds proteins from amino acids'],['Osmosis','Water moving across a membrane toward the side with more solute']]]],
+Chemistry:[['Chemistry basics',[['Atomic number','The number of protons in an atom'],["Avogadro's number",'About 6.022 × 10²³ particles per mole'],['Molarity','Moles of solute per liter of solution'],['Neutral pH at 25 °C','7'],['Ionic bond','Attraction between oppositely charged ions, formed when electrons transfer'],['Covalent bond','A bond where atoms share electrons']]]],
+Physics:[['Physics basics',[["Newton's second law",'Force = mass × acceleration (F = ma)'],["Ohm's law",'Voltage = current × resistance (V = IR)'],['Kinetic energy','KE = ½mv²'],['Momentum','p = mv'],['Density','Mass divided by volume'],['Acceleration due to gravity on Earth','About 9.8 m/s²'],['Speed of light in a vacuum','About 3.00 × 10⁸ m/s']]]]};
+const courseOf=d=>d.k||(d.s==='engineering'?'Engineering':'');
 
 const toast=(t,undo)=>{clearTimeout(tt);const e=$('toast');e.textContent=t;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{e.textContent='';undo()};e.append(b)}tt=setTimeout(()=>e.textContent='',undo?9000:5000)};
 const chain=new Map();
-const save=(kind,id,val)=>{const map=kind==='d'?decks:cards;val?map.set(id,val):map.delete(id);if(!ref)return Promise.resolve();
+const save=(kind,id,val)=>{const map={d:decks,c:cards,k:courses}[kind];val?map.set(id,val):map.delete(id);if(!ref)return Promise.resolve();
   const k=kind+id,p=(chain.get(k)||Promise.resolve()).then(()=>{const r=ref[kind].doc(id);return val?r.set(val):r.delete()}).catch(e=>{toast(e?.code==='quota_exceeded'?'Storage is full. Delete some cards first.':'That change did not save. Check your connection and try again.')});
   chain.set(k,p);return p};
 const many=async(list)=>{for(let i=0;i<list.length;i+=5)await Promise.all(list.slice(i,i+5).map(a=>save(...a)))};
@@ -74,35 +84,48 @@ const of=d=>[...cards].filter(([,c])=>c.deck===d).sort((a,b)=>a[1].n-b[1].n);
 const isDue=c=>c.due<=day(0),isNew=c=>isDue(c)&&!c.box&&!c.seen,dueIn=d=>of(d).filter(([,c])=>isDue(c)).map(([i])=>i);
 const allDue=()=>[...cards].filter(([,c])=>decks.has(c.deck)&&isDue(c)).map(([i])=>i);
 const addCards=(deck,rows)=>{const n=Date.now();return many(rows.map(([q,a],i)=>['c',newId()+i,{deck,q,a,box:0,due:day(0),n:n+i}]))};
-const newDeck=(name,s,ref='')=>{const id=newId();save('d',id,{name,s,ref,at:Date.now()});return id};
+const newDeck=(name,s,k='',ref='')=>{const id=newId();save('d',id,{name,s,k,ref,at:Date.now()});return id};
 
 const inSub=k=>[...decks].filter(([,d])=>k==='none'?!subOf(d):subOf(d)===k).sort((a,b)=>a[1].name.localeCompare(b[1].name,undefined,{numeric:true}));
-const subDue=k=>inSub(k).flatMap(([i])=>dueIn(i));
+const byName=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+const inCourse=(s,k)=>inSub(s).filter(([,d])=>courseOf(d)===k);
+const coursesOf=s=>{const mine=[...courses.values()].filter(c=>c.s===s),off=new Set(mine.filter(c=>c.off).map(c=>c.name)),used=inSub(s).map(([,d])=>courseOf(d)).filter(Boolean);
+  const base=COURSES[s].filter(n=>!off.has(n)||used.includes(n)),more=[...new Set([...mine.filter(c=>!c.off).map(c=>c.name),...used])].filter(n=>!base.includes(n));return[...base,...more.sort(byName)]};
+const here=()=>S.k?inCourse(S.s,S.k):inSub(S.s),dueOf=ds=>ds.flatMap(([i])=>dueIn(i));
+const subDue=k=>dueOf(inSub(k));
 const known=k=>{const c=inSub(k).flatMap(([i])=>of(i));return c.length?Math.round(100*c.reduce((t,[,x])=>t+Math.min(x.box||0,4)/4,0)/c.length):0};
 const tally=ids=>{const n=ids.filter(i=>isNew(cards.get(i))).length;return[n,ids.length-n]};
 const cells=ids=>{const[n,d]=tally(ids);return `<td class="${n?'new':'zero'}">${n}</td><td class="${d?'due':'zero'}">${d}</td>`};
-const HEAD='<thead><tr><th>Unit</th><th>New</th><th>Due</th></tr></thead>';
+const head=t=>`<thead><tr><th>${t}</th><th>New</th><th>Due</th></tr></thead>`;
 const rows=ds=>ds.map(([i,d])=>`<tr><td><button data-do="deck" data-i="${i}">${esc(d.name)}</button></td>${cells(dueIn(i))}</tr>`).join('');
-const opts=(cur,ask)=>(ask?'<option value="">Choose a subject</option>':'')+Object.keys(SUBS).map(k=>`<option value="${k}" ${k===cur?'selected':''}>${SUBS[k]}</option>`).join('');
+// Course picker: each value is "subject|course".
+const opts=(s,k,ask)=>(ask?'<option value="">Choose a course</option>':'')+Object.keys(SUBS).map(x=>`<optgroup label="${SUBS[x]}">${[...coursesOf(x),''].map(n=>`<option value="${x}|${esc(n)}" ${!ask&&x===s&&n===k?'selected':''}>${n?esc(n):SUBS[x]+', no course'}</option>`).join('')}</optgroup>`).join('');
+const place=v=>{const i=v.indexOf('|');return{s:v.slice(0,i),k:v.slice(i+1)}};
+const courseRows=(s,all)=>coursesOf(s).filter(n=>all||inCourse(s,n).length).map(n=>`<tr><td><button data-do="course" data-i="${esc(n)}" data-x="${s}">${esc(n)}</button></td>${cells(dueOf(inCourse(s,n)))}</tr>`).join('');
 // Box a card lands in for Again, Hard, Good, Easy. 0 keeps it in today's session.
 const grade=c=>{const b=c.box||0;return[0,b,Math.min(b+1,7),Math.min(b+2,7)]};
 const unitTop=()=>{const total=of(S.i).length,[n,u]=tally(dueIn(S.i));return `<p><span class="new">${n} new</span>, <span class="due">${u} due</span>, ${total} in total</p><div class="row" style="margin-bottom:10px"><button class="go" data-do="study" data-i="${S.i}" ${total?'':'disabled'}>${n+u||!total?'Study':'Practice'}</button><button data-do="quiz" data-i="${S.i}" ${total?'':'disabled'}>Quiz</button></div>`};
 const V={
 home(){
   const n=allDue().length,un=inSub('none');
-  return `<h1>Subjects</h1>${ready?'':'<p>Loading your units.</p>'}<table id="units">${HEAD}<tbody>`+Object.keys(SUBS).map(k=>`<tr><th scope="row"><button data-do="subj" data-i="${k}">${SUBS[k]}</button></th>${cells(subDue(k))}</tr>`+rows(inSub(k))).join('')+(un.length?`<tr><th scope="row" colspan="3" style="padding:10px 0;font-size:20px">No subject yet</th></tr>`+rows(un):'')+`</tbody></table><p></p>`+
-  (n?`<button class="go" data-do="study">Study all ${pl(n,'card')}</button>`:ready?`<p>${cards.size?'Nothing left to study today. Open a unit to practice or take a quiz.':'Open a subject to add your first unit.'}</p>`:'')},
+  return `<h1>Subjects</h1>${ready?'':'<p>Loading your courses.</p>'}<table id="units">${head('Course')}<tbody>`+Object.keys(SUBS).map(k=>`<tr><th scope="row"><button data-do="subj" data-i="${k}">${SUBS[k]}</button></th>${cells(subDue(k))}</tr>`+courseRows(k)).join('')+(un.length?`<tr><th scope="row" colspan="3" style="padding:10px 0;font-size:20px">No subject yet</th></tr>`+rows(un):'')+`</tbody></table><p></p>`+
+  (n?`<button class="go" data-do="study">Study all ${pl(n,'card')}</button>`:ready?`<p>${cards.size?'Nothing left to study today. Open a course to practice or take a quiz.':'Open a subject to pick a course.'}</p>`:'')},
 subj(){
-  if(!ready)return `<h1>${subName(S.s)}</h1><p>Loading your units.</p>`;
-  const ds=inSub(S.s),n=subDue(S.s).length,any=ds.some(([i])=>of(i).length),st=START[S.s].filter(([t])=>!ds.some(([,d])=>d.name===t));
-  return `<h1>${subName(S.s)}</h1>${ds.length?`<table id="units">${HEAD}<tbody>${rows(ds)}</tbody></table><p></p>`:'<p>No units yet. Add one below, such as "Unit 1".</p>'}<div class="row">${n?`<button class="go" data-do="studysub">Study ${pl(n,'card')}</button>`:''}${any?'<button data-do="quizsub">Quiz all units</button>':''}<button class="t" data-do="home">All subjects</button></div>
-  <h2>Add a unit</h2><form id="unit" class="row"><input id="un" aria-label="Unit name" maxlength="80" placeholder="Unit ${ds.length+1}" style="flex:1 1 180px;width:auto"><button>Add unit</button></form>${st.length?'<h2>Ready-made units</h2><ul>'+st.map(([t,c])=>`<li class="deck"><div>${esc(t)}<br>${pl(c.length,'card')}</div><button data-do="starter" data-i="${esc(t)}">Add</button></li>`).join('')+'</ul>':''}`},
+  if(!ready)return `<h1>${subName(S.s)}</h1><p>Loading your courses.</p>`;
+  const ds=inSub(S.s),n=subDue(S.s).length,lone=inCourse(S.s,'');
+  return `<h1>${subName(S.s)}</h1><table id="units">${head('Course')}<tbody>${courseRows(S.s,true)}</tbody></table>${lone.length?`<h2>Units not in a course yet</h2><p>Open one and pick its course under Unit settings.</p><table>${head('Unit')}<tbody>${rows(lone)}</tbody></table>`:''}<p></p><div class="row">${n?`<button class="go" data-do="studysub">Study ${pl(n,'card')}</button>`:''}${ds.some(([i])=>of(i).length)?`<button data-do="quizsub">Quiz all of ${subName(S.s)}</button>`:''}<button class="t" data-do="home">All subjects</button></div>
+  <h2>Add a course</h2><form id="cform" class="row"><input id="cn" aria-label="Course name" maxlength="60" placeholder="Course name" style="flex:1 1 180px;width:auto"><button>Add course</button></form>`},
+course(){
+  if(!ready)return `<h1>${esc(S.k)}</h1><p>Loading your units.</p>`;
+  const ds=here(),n=dueOf(ds).length,all=inSub(S.s),st=(START[S.k]||[]).filter(([t])=>!all.some(([,d])=>d.name===t));
+  return `<h1>${esc(S.k)}</h1>${ds.length?`<table id="units">${head('Unit')}<tbody>${rows(ds)}</tbody></table><p></p>`:'<p>No units yet. Add one below, such as "Unit 1".</p>'}<div class="row">${n?`<button class="go" data-do="studysub">Study ${pl(n,'card')}</button>`:''}${ds.some(([i])=>of(i).length)?'<button data-do="quizsub">Quiz all units</button>':''}<button class="t" data-do="subj" data-i="${S.s}">All ${subName(S.s)} courses</button></div>
+  <h2>Add a unit</h2><form id="unit" class="row"><input id="un" aria-label="Unit name" maxlength="80" placeholder="Unit ${ds.length+1}" style="flex:1 1 180px;width:auto"><button>Add unit</button></form>${st.length?'<h2>Ready-made units</h2><ul>'+st.map(([t,c])=>`<li class="deck"><div>${esc(t)}<br>${pl(c.length,'card')}</div><button data-do="starter" data-i="${esc(t)}">Add</button></li>`).join('')+'</ul>':''}${ds.length?'':'<p style="margin-top:28px"><button class="t" data-do="delcourse" style="padding-left:0">Remove this course</button></p>'}`},
 deck(){
   const d=decks.get(S.i);if(!d)return ready?'<h1>That unit is gone</h1><button data-do="up">Back</button>':'<h1>Loading your unit</h1>';
   return `<h1>${esc(d.name)}</h1><div id="top">${unitTop()}</div><div class="row"><button data-do="ref" data-i="${S.i}">Reference</button><button class="t" data-do="up">Back</button></div>
   <h2>Add a card</h2><form id="add"><div class="two"><label>Front<textarea id="q" rows="2"></textarea></label><label>Back<textarea id="a" rows="2"></textarea></label></div><p></p><div class="row"><button>Add card</button><button type="button" class="t" data-do="make" data-i="${S.i}">Add many from notes</button></div></form>
   <h2>Cards</h2><label>Search<input id="find" type="search"></label><p></p><ul id="list"></ul>
-  <h2>Unit settings</h2>${S.ren?`<form id="renf" class="row"><input id="ren" aria-label="Unit name" maxlength="80" value="${esc(d.name)}" style="flex:1 1 200px;width:auto"><button>Save name</button></form><p></p>`:''}<div class="row"><select id="mv" aria-label="Subject">${opts(subOf(d),!subOf(d))}</select><button data-do="ren">Rename</button><button class="t" data-do="deldeck">Delete unit</button></div>`},
+  <h2>Unit settings</h2>${S.ren?`<form id="renf" class="row"><input id="ren" aria-label="Unit name" maxlength="80" value="${esc(d.name)}" style="flex:1 1 200px;width:auto"><button>Save name</button></form><p></p>`:''}<div class="row"><label>Course<br><select id="mv" style="max-width:100%">${opts(subOf(d),courseOf(d),!subOf(d))}</select></label></div><p></p><div class="row"><button data-do="ren">Rename</button><button class="t" data-do="deldeck">Delete unit</button></div>`},
 ref(){
   const d=decks.get(S.i);if(!d)return ready?'<h1>That unit is gone</h1><button data-do="up">Back</button>':'<h1>Loading your unit</h1>';
   const cs=of(S.i);
@@ -111,7 +134,7 @@ ref(){
 make(){
   if(!ready)return '<h1>Loading your units</h1>';
   const g=S.rows;
-  if(g)return `<h1>Check your cards</h1><p>Fix anything that looks off and untick cards you don't want.${S.ai?' Claude can make mistakes, so compare them with your notes.':''}</p><form id="keep"><ul>`+g.map((r,i)=>`<li class="g"><input type="checkbox" id="k${i}" aria-label="Keep card ${i+1}" checked><textarea id="gq${i}" rows="2" aria-label="Front">${esc(r[0])}</textarea><textarea id="ga${i}" rows="2" aria-label="Back">${esc(r[1])}</textarea></li>`).join('')+`</ul><h2>Save them to</h2><div class="two"><label>Unit<br><select id="to"><option value="">New unit</option>${[...decks].map(([i,d])=>`<option value="${i}" ${i===S.i?'selected':''}>${esc((SUBS[subOf(d)]||'No subject')+': '+d.name)}</option>`).join('')}</select></label><div id="nmw" class="two"><label>New unit name<input id="nm" maxlength="80" value="${esc(S.title||'')}"></label><label>Subject<br><select id="sub">${opts(S.s,true)}</select></label></div></div><p></p>${S.notes.length>120&&!S.fromref?`<label class="row"><input type="checkbox" id="kn" ${S.ai?'checked':''}><span style="margin:0">Also save my notes as this unit's reference</span></label>`:''}<div class="row"><button class="go">Save cards</button><button type="button" class="t" data-do="back">Back to notes</button></div></form>`;
+  if(g)return `<h1>Check your cards</h1><p>Fix anything that looks off and untick cards you don't want.${S.ai?' Claude can make mistakes, so compare them with your notes.':''}</p><form id="keep"><ul>`+g.map((r,i)=>`<li class="g"><input type="checkbox" id="k${i}" aria-label="Keep card ${i+1}" checked><textarea id="gq${i}" rows="2" aria-label="Front">${esc(r[0])}</textarea><textarea id="ga${i}" rows="2" aria-label="Back">${esc(r[1])}</textarea></li>`).join('')+`</ul><h2>Save them to</h2><div class="two"><label>Unit<br><select id="to"><option value="">New unit</option>${[...decks].map(([i,d])=>`<option value="${i}" ${i===S.i?'selected':''}>${esc([SUBS[subOf(d)]||'No subject',courseOf(d)].filter(Boolean).join(', ')+': '+d.name)}</option>`).join('')}</select></label><div id="nmw" class="two"><label>New unit name<input id="nm" maxlength="80" value="${esc(S.title||'')}"></label><label>Course<br><select id="sub" style="max-width:100%">${opts(S.s,S.k,!S.s)}</select></label></div></div><p></p>${S.notes.length>120&&!S.fromref?`<label class="row"><input type="checkbox" id="kn" ${S.ai?'checked':''}><span style="margin:0">Also save my notes as this unit's reference</span></label>`:''}<div class="row"><button class="go">Save cards</button><button type="button" class="t" data-do="back">Back to notes</button></div></form>`;
   return `<h1>Add cards</h1><p>Paste class notes, a chapter, or just name a topic. If you already have a list, put one card per line, like <b>term: definition</b>.</p><label>Notes, topic or list<textarea id="notes" rows="11"></textarea></label><p></p><div class="row"><label for="cnt">How many</label><select id="cnt"><option>10</option><option>20</option><option>30</option></select><button class="go" data-do="gen" ${sample?'':'hidden'}>Make cards with Claude</button><button data-do="split">Use my list as is</button><button class="t" data-do="stop" hidden id="stop">Stop</button></div><p id="msg" role="status" style="margin-top:14px"></p>`},
 study(){
   if(!ready)return '<h1>Loading your units</h1>';
@@ -131,16 +154,18 @@ const list=()=>{const l=$('list');if(!l)return;if(!$('top').contains(document.ac
   l.innerHTML=r.map(([i,c])=>i===S.e?`<li><div class="two"><textarea id="eq" rows="3" aria-label="Front">${esc(c.q)}</textarea><textarea id="ea" rows="3" aria-label="Back">${esc(c.a)}</textarea></div><div class="row" style="margin-top:8px"><button data-do="saveedit">Save</button><button class="t" data-do="edit" data-i="">Cancel</button></div></li>`:`<li class="c"><div><p><b>${esc(c.q)}</b></p><p>${esc(c.a)}</p></div><div><button class="t" data-do="edit" data-i="${i}">Edit</button><button class="t" data-do="del" data-i="${i}">Delete</button></div></li>`).join('')||`<li>${f?'No cards match that search.':'No cards yet. Add one above.'}</li>`};
 const draw=()=>{document.body.className=S.s||'';m.innerHTML=V[S.v]();list();toggleName()};
 const toggleName=()=>{if($('to'))$('nmw').hidden=!!$('to').value};
-const go=(s)=>{busy?.abort();busy=null;s.s??=S.s||'';S=s;draw();scrollTo(0,0)};
+const go=(s)=>{busy?.abort();busy=null;s.s??=S.s||'';s.k??=S.k||'';S=s;draw();scrollTo(0,0)};
 // Snapshots repaint only screens with nothing being typed.
-const sync=()=>{if(S.v==='home'||S.v==='subj'&&!$('un')?.value&&document.activeElement?.id!=='un')draw();else if(S.v==='ref'){if(!S.ed||!$('rt'))draw()}else if(S.v==='deck'){if(!$('list'))draw();else if(!S.e)list()}else if(!$('card')&&S.v==='study'&&S.q.length)draw();else if(S.v==='make'&&!$('notes')&&!$('keep'))draw()};
+const sync=()=>{if(S.v==='home'||(S.v==='subj'||S.v==='course')&&!($('un')||$('cn'))?.value&&!/^[uc]n$/.test(document.activeElement?.id))draw();else if(S.v==='ref'){if(!S.ed||!$('rt'))draw()}else if(S.v==='deck'){if(!$('list'))draw();else if(!S.e)list()}else if(!$('card')&&S.v==='study'&&S.q.length)draw();else if(S.v==='make'&&!$('notes')&&!$('keep'))draw()};
 const study=(q,cram)=>go({v:'study',q:mix(q),done:0,miss:0,cram,flip:false});
 const fail=e=>e?.code==='rate_limited'?'Claude is busy or you hit your usage limit. Try again in a bit.':e?.code==='not_granted'?'Claude needs your permission to do this.':'Claude could not finish that. Please try again.';
 const parse=t=>t.split('\n').map(l=>{const x=l.trim().match(/^(.+?)(?:\t+|\s+[-–—]\s+|\s*:\s+)(.+)$/);return x&&[x[1].trim(),x[2].trim()]}).filter(Boolean);
 
 const A={
-home(){go({v:'home',s:''})},subj(i){go({v:'subj',s:i})},ref(i){go({v:'ref',i})},edref(){go({v:'ref',i:S.i,ed:1});$('rt').focus()},fromref(){const n=decks.get(S.i)?.ref||'';go({v:'make',i:S.i,fromref:1});$('notes').value=n},async starter(t){const d=START[S.s].find(x=>x[0]===t);if(!d||inSub(S.s).some(([,x])=>x.name===t))return;const p=addCards(newDeck(t,S.s),d[1]);draw();await p;sync();toast(t+' added.')},up(){SUBS[S.s]?A.subj(S.s):A.home()},studysub(){study(subDue(S.s),false)},
-deck(i){const d=decks.get(i);go({v:'deck',i,s:d?subOf(d):''})},make(i){go({v:'make',i:i||''})},
+home(){go({v:'home',s:'',k:''})},subj(i){go({v:'subj',s:i,k:''})},course(k,s){go({v:'course',s:s||S.s,k})},
+delcourse(){const s=S.s,k=S.k,was=[...courses].filter(([,c])=>c.s===s&&c.name===k),id=newId(),base=COURSES[s].includes(k);was.forEach(([i])=>save('k',i,null));if(base)save('k',id,{s,name:k,off:1});A.subj(s);toast(`Removed ${k}.`,()=>{if(base)save('k',id,null);was.forEach(([i,c])=>save('k',i,c));sync()})},
+ref(i){go({v:'ref',i})},edref(){go({v:'ref',i:S.i,ed:1});$('rt').focus()},fromref(){const n=decks.get(S.i)?.ref||'';go({v:'make',i:S.i,fromref:1});$('notes').value=n},async starter(t){const d=START[S.k]?.find(x=>x[0]===t);if(!d||inSub(S.s).some(([,x])=>x.name===t))return;const p=addCards(newDeck(t,S.s,S.k),d[1]);draw();await p;sync();toast(t+' added.')},up(){S.k?A.course(S.k):SUBS[S.s]?A.subj(S.s):A.home()},studysub(){study(dueOf(here()),false)},
+deck(i){const d=decks.get(i);go({v:'deck',i,s:d?subOf(d):'',k:d?courseOf(d):''})},make(i){go({v:'make',i:i||''})},
 study(i){const due=i?dueIn(i):allDue();if(due.length)study(due,false);else{const all=of(i).map(([k])=>k);all.length?study(all,true):toast('Add a card first.')}},
 flip(){if(S.flip)return;S.flip=true;draw();$('card').focus({preventScroll:true})},
 rate(_,x){const id=S.q.shift(),c=cards.get(id),box=grade(c)[+x];x=+x;S.prev={id,c,done:S.done,miss:S.miss,q:[id,...S.q]};
@@ -152,7 +177,7 @@ unrate(){const p=S.prev;if(!S.cram&&cards.has(p.id))save('c',p.id,p.c);Object.as
 async explain(_,__,b){const id=S.q[0],c=cards.get(id);b.disabled=true;$('ex').textContent='Thinking...';busy=new AbortController();const show=t=>{if(S.v==='study'&&S.q[0]===id&&$('ex'))$('ex').textContent=t};
   try{const r=await sample(`Explain this flashcard to a student in under 120 words. Plain text, no markdown. Give the idea in simple words, one concrete example, and a way to remember it. If the answer on the card looks wrong, say so.\n\nFront: ${c.q}\nBack: ${c.a}`,{signal:busy.signal,onText:({text})=>show(text)});show(r.text)}catch(e){show(fail(e));b.disabled=false}},
 quizsub(){A.quiz('')},
-quiz(i){const cs=(i?of(i):inSub(S.s).flatMap(([k])=>of(k))).map(([k,c])=>({k,...c})),ans=[...new Set(cs.map(c=>c.a))];if(ans.length<4)return toast('A quiz needs at least 4 cards with different answers.');
+quiz(i){const cs=(i?of(i):here().flatMap(([k])=>of(k))).map(([k,c])=>({k,...c})),ans=[...new Set(cs.map(c=>c.a))];if(ans.length<4)return toast('A quiz needs at least 4 cards with different answers.');
   go({v:'quiz',i,at:0,qs:mix(cs).slice(0,10).map(c=>{const opts=mix([c.a,...mix(ans.filter(a=>a!==c.a)).slice(0,3)]);return{k:c.k,q:c.q,opts,right:opts.indexOf(c.a),pick:null}})})},
 pick(_,x){S.qs[S.at].pick=+x;draw();$('next').focus()},next(){S.at++;draw();scrollTo(0,0)},
 missed(){study(S.qs.filter(q=>q.pick!==q.right).map(q=>q.k),true)},
@@ -172,15 +197,16 @@ async gen(_,__,b){const t=$('notes').value.trim(),msg=$('msg');if(!t)return msg.
   catch(e){if(busy===me&&$('msg')){msg.textContent=me.signal.aborted?'Stopped.':fail(e);b.disabled=false;$('stop').hidden=true}}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b)return;const d=b.dataset;if(!ready&&!['home','subj'].includes(d.do))return;A[d.do](d.i,d.x,b)});
-document.addEventListener('input',e=>{if(e.target.id==='find')list();if(e.target.id==='to')toggleName();if(e.target.id==='mv'&&SUBS[e.target.value]&&decks.has(S.i)){S.s=e.target.value;save('d',S.i,{...decks.get(S.i),s:S.s});toast('Moved to '+subName(S.s)+'.')}});
+document.addEventListener('input',e=>{if(e.target.id==='find')list();if(e.target.id==='to')toggleName();if(e.target.id==='mv'&&e.target.value&&decks.has(S.i)){Object.assign(S,place(e.target.value));save('d',S.i,{...decks.get(S.i),s:S.s,k:S.k});toast('Moved to '+(S.k||subName(S.s))+'.')}});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.id;
   if(f==='renf'){const n=$('ren').value.trim();if(!n)return;save('d',S.i,{...decks.get(S.i),name:n});A.ren()}
-  if(f==='unit'){const n=$('un').value.trim()||$('un').placeholder;A.deck(newDeck(n,S.s))}
+  if(f==='unit'){const n=$('un').value.trim()||$('un').placeholder;A.deck(newDeck(n,S.s,S.k))}
+  if(f==='cform'){const n=$('cn').value.trim();if(!n)return $('cn').focus();const s=S.s,has=coursesOf(s).find(x=>x.toLowerCase()===n.toLowerCase()),off=[...courses].filter(([,c])=>c.s===s&&c.off&&c.name.toLowerCase()===n.toLowerCase());off.forEach(([i])=>save('k',i,null));if(!has&&!off.length)save('k',newId(),{s,name:n});A.course(has||off[0]?.[1].name||n)}
   if(f==='reff'){const t=$('rt').value.trim();if(t.length>60000)return toast('That is too long to save. Keep notes under 60,000 characters per unit.');save('d',S.i,{...decks.get(S.i),ref:t});A.ref(S.i);toast('Notes saved.')}
   if(f==='add'){const q=$('q').value.trim(),a=$('a').value.trim();if(!q||!a)return toast('A card needs a front and a back.');addCards(S.i,[[q,a]]);e.target.reset();list();$('q').focus()}
   if(f==='keep'){const rows=S.rows.map((_,i)=>[$('gq'+i).value.trim(),$('ga'+i).value.trim(),$('k'+i).checked]).filter(r=>r[2]&&r[0]&&r[1]);if(!rows.length)return toast('Tick at least one card.');
-    if(!$('to').value&&!$('sub').value){$('sub').focus();return toast('Choose a subject for this unit.')}
-    const d=$('to').value||newDeck($('nm').value.trim()||'Untitled unit',$('sub').value);const u=decks.get(d);if($('kn')?.checked)save('d',d,{...u,ref:((u.ref?u.ref+'\n\n':'')+S.notes).slice(0,60000)});const p=addCards(d,rows);A.deck(d);await p;sync();toast(pl(rows.length,'card')+' added.')}});
+    if(!$('to').value&&!$('sub').value){$('sub').focus();return toast('Choose a course for this unit.')}
+    const d=$('to').value||newDeck($('nm').value.trim()||'Untitled unit',place($('sub').value).s,place($('sub').value).k);const u=decks.get(d);if($('kn')?.checked)save('d',d,{...u,ref:((u.ref?u.ref+'\n\n':'')+S.notes).slice(0,60000)});const p=addCards(d,rows);A.deck(d);await p;sync();toast(pl(rows.length,'card')+' added.')}});
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=+e.key;
   if(S.v==='study'&&S.q.length){if((e.key===' '||e.key==='Enter'&&e.target.id==='card')&&!S.flip&&(e.target.id==='card'||e.target.tagName!=='BUTTON')){e.preventDefault();A.flip()}else if(S.flip&&k>=1&&k<=4)A.rate(0,k-1);else if(S.flip&&e.key===' '&&(e.target.id==='card'||e.target.tagName!=='BUTTON')){e.preventDefault();A.rate(0,2)}}
   else if(S.v==='quiz'){const x=S.qs[S.at];if(x&&x.pick==null&&k>=1&&k<=x.opts.length)A.pick(0,k-1)}});
@@ -194,10 +220,10 @@ const start=async d=>{
   const [db,user]=await Promise.all([use('db'),use('user')]),uid=db&&user?await user.id():null;
   const first=()=>{if(ready)return;const form=!$('notes')&&!$('q');ready=true;if(form){draw();fill()}};
   if(!uid){clearTimeout(slow);$('note').textContent='Saving is off in this view, so cards you add here will be gone when you close the page.';return first()}
-  ref={d:db.collection('data/users/'+uid),c:db.collection('data/users/'+uid+'/lists/cards')};
+  ref={d:db.collection('data/users/'+uid),c:db.collection('data/users/'+uid+'/lists/cards'),k:db.collection('data/users/'+uid+'/lists/courses')};
   const got={};
-  const listen=(k,put)=>ref[k].onSnapshot(s=>{put(new Map(s.docs.map(x=>[x.id,x.data()])));if(!s.metadata.fromCache)got[k]=1;if(got.d&&got.c){clearTimeout(slow);$('note').textContent='';first()}if(ready)sync()},()=>{clearTimeout(slow);$('note').textContent='Your saved units could not be reached. Reopen the page to try again.'});
-  listen('d',x=>decks=x);listen('c',x=>cards=x)};
+  const listen=(k,put)=>ref[k].onSnapshot(s=>{put(new Map(s.docs.map(x=>[x.id,x.data()])));if(!s.metadata.fromCache)got[k]=1;if(got.d&&got.c&&got.k){clearTimeout(slow);$('note').textContent='';first()}if(ready)sync()},()=>{clearTimeout(slow);$('note').textContent='Your saved units could not be reached. Reopen the page to try again.'});
+  listen('d',x=>decks=x);listen('c',x=>cards=x);listen('k',x=>courses=x)};
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S,f:[...m.querySelectorAll('input,textarea,select')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value])}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
