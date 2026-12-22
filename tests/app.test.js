@@ -53,4 +53,19 @@ const own=async()=>{const d='2020-01-01',seed={[DECKS]:{a:{name:'Statics',s:'eng
  for(const b of ['flash','learn','test']){await click(`.modes [data-do=${b}]`);await wide(p,'360 '+b);await click('[data-do=out]')}
  await click('#home');await click('[data-i=science]');await p.fill('#cn','Astronomy');await click('#cform button');await w(p);await click('[data-do=delcourse]');await w(p);ok('own course added and removed',!(await p.locator('td button').allInnerTexts()).includes('Astronomy'));
  await p.setViewportSize({width:1100,height:800});await p.emulateMedia({colorScheme:'dark'});await click('td [data-i=Physics]');ok('15 physics units',await p.locator('td button').count()===15);await p.close()};
-await Promise.all([library(),own()]);await b.close()})().catch(e=>{console.log('CRASH',e.message);process.exit(1)});
+// Random problems: answers come from the problem makers themselves, recorded as the page asks for them.
+const practice=async()=>{const p=await open({[DECKS]:{o:{name:'My unit',s:'math',k:'Calc I',at:1}}},{width:390,height:800}),click=s=>p.click(s);
+ await p.evaluate(()=>{window.__p={};for(const g of Object.values(PROBLEMS))g.forEach((f,i)=>g[i]=()=>{const x=f();window.__p[S0(x.q)]={a:x.a.s||x.a,n:x.a.n};return x});function S0(q){return q.replace(/\W/g,'')}});
+ const answer=async good=>{const q=await p.evaluate(()=>{const e=document.querySelector('.pq').cloneNode(true);return e.textContent.replace(/\W/g,'')}),k=await p.evaluate(q=>{const n=s=>s.replace(/\W/g,'').replace(/ /g,'');return __p[q]||Object.entries(__p).find(([k])=>n(k)===q)?.[1]},q);
+  if(await p.locator('.opt').count()){const o=await p.evaluate(()=>[...document.querySelectorAll('.opt')].map(e=>e.textContent.replace(/^\d\. /,'').replace(/[\s,^()[\]]/g,''))),i=o.indexOf(String(k.a).replace(/[\s,^()[\]]/g,''));await p.keyboard.press(String((good?i:(i+1)%o.length)+1))}
+  else{await p.fill('#pa',good?k.a:String(k.n+50));await click('#pform .go')}
+  const s=await p.innerText('main [role=status]');return s.startsWith(good?'Correct.':'Not quite.')};
+ await click('[data-i=math]');await w(p);ok('problems for all of math',await p.locator('[data-do=prac]').count()===1);
+ await click('[data-do=prac]');await wide(p,'problem setup');await click('label:has(#pn2)');await click('#pset .go');let good=0;for(let i=0;i<20;i++){good+=await answer(true);await wide(p,'problem '+(i+1));await click('#next')}ok('20 mixed problems all marked right',good===20&&(await p.innerText('h1'))==='You got 20 of 20');
+ await click('[data-do=out]');await w(p);await click('td [data-i="Calc I"]');await w(p);ok('problems for the course',await p.locator('[data-do=prac]').count()===1);await click('td button:has-text("My unit")');ok('none for a unit with no known topic',await p.locator('[data-do=prac]').count()===0);await click('main [data-do=up]');
+ await click('td button:has-text("Unit 2")');await click('[data-do=prac]');await click('label:has(#pn0)');await click('#pset .go');const first=await p.innerText('.pq');
+ let bad=0;for(let i=0;i<5;i++){if(!i&&await p.locator('#pa').count()){await p.fill('#pa','abc');await click('#pform .go');ok('asks for a number',(await p.innerText('#toast')).includes('as a number'))}bad+=await answer(false);await click('#next')}
+ ok('wrong answers marked wrong',bad===5&&(await p.innerText('h1'))==='You got 0 of 5'&&await p.locator('main li').count()===5);await wide(p,'problem score');
+ await click('[data-do=pmore]');ok('new problems',await p.locator('.pq').count()===1&&(await p.innerText('.pq'))!==first);await click('[data-do=out]');ok('back to the unit',(await p.innerText('h1')).startsWith('Unit 2'));ok('problems save nothing',Object.keys(await saved(p,CARDS)).length===0);
+ await click('#home');await click('[data-i=science]');await w(p);ok('no problems outside math',await p.locator('[data-do=prac]').count()===0);await p.close()};
+await Promise.all([library(),own(),practice()]);await b.close()})().catch(e=>{console.log('CRASH',e.message);process.exit(1)});

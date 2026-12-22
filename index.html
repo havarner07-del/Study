@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Study cards</title>
-<meta name="claude:search" content="A plain flashcard app in the style of Anki for Math, Army and Science. Each subject holds courses such as Calc I or Biology, with ready-made units. Each unit has flashcards, an adaptive Learn mode, a graded test, spaced review and reference notes. You can add your own cards or have Claude make them from notes. Similar to Quizlet. Simple white or black page with a table of units.">
+<meta name="claude:search" content="A plain flashcard app in the style of Anki for Math, Army and Science. Each subject holds courses such as Calc I or Biology, with ready-made units. Each unit has flashcards, an adaptive Learn mode, a graded test, spaced review and reference notes. Math units also have random practice problems with new numbers every time and worked solutions. You can add your own cards or have Claude make them from notes. Similar to Quizlet. Simple white or black page with a table of units.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
 <style>
@@ -32,6 +32,7 @@ td button,tbody th button{background:none;border:0;padding:8px 0;width:100%;text
 .ix .n{font-size:84px;line-height:1}
 .fc{border:1.5px solid var(--line);border-radius:14px;padding:14px 18px 24px;cursor:pointer;min-height:300px}.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.modes button{min-height:58px}
 fieldset{border:0;border-top:1.5px solid var(--soft);margin:0;padding:16px 0}legend{font-weight:600;font-size:18px;padding:0;float:left;width:100%;margin-bottom:8px;overflow-wrap:anywhere}legend+*{clear:both}.pick{display:flex;gap:12px;align-items:flex-start;font-weight:400;padding:9px 0;cursor:pointer;overflow-wrap:anywhere}.pick input{flex:none;margin:1px 0 0;width:22px;height:22px;accent-color:var(--c);min-height:0;padding:0}
+.pq{font-size:23px;line-height:1.5;font-weight:600;margin:18px 0;overflow-wrap:anywhere}sup{line-height:0;font-size:.72em}.mx{display:inline-grid;gap:2px 14px;border:solid;border-width:0 2px;border-radius:6px;padding:2px 9px;vertical-align:middle;text-align:right;font-variant-numeric:tabular-nums}.pq+.mx{margin:0}
 .ref{white-space:pre-wrap;overflow-wrap:anywhere;max-width:68ch}details{margin-top:16px;border-top:1.5px solid var(--soft)}summary{cursor:pointer;font-weight:600;padding:12px 0}
 .under{margin-top:16px}
 ul{list-style:none;margin:0;padding:0}li{border-top:1.5px solid var(--soft);padding:12px 0}
@@ -50,6 +51,7 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1.5px solid var(--soft);padd
 <claude-header><button id="home" data-do="home">Study cards</button><button data-do="make">Add cards</button></claude-header>
 <div id="note" role="status"></div><main id="m"></main><div id="toast" role="status"></div>
 <script src="units.js"></script>
+<script src="problems.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),m=$('m'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -109,7 +111,7 @@ const opts=(s,k,ask)=>(ask?'<option value="">Choose a course</option>':'')+Objec
 const place=v=>{const i=v.indexOf('|');return{s:v.slice(0,i),k:v.slice(i+1)}};
 const courseRows=(s,all)=>coursesOf(s).map(n=>[n,inCourse(s,n)]).map(([n,ds])=>[n,ds,ds.some(([i])=>started(i))]).filter(x=>all||x[2]).map(([n,ds,on])=>`<tr><td><button data-do="course" data-i="${esc(n)}" data-x="${s}">${esc(n)}</button></td>${on?cells(dueOf(ds)):`<td colspan="2" class="zero" style="width:auto">${pl(ds.length,'unit')}</td>`}</tr>`).join('');
 // The Quizlet-style modes, for one unit (i) or for the course or subject on screen (no i).
-const modes=(i,cs)=>`<div class="modes">${[['flash','Flashcards'],['learn','Learn'],['test','Test']].map(([d,t])=>`<button data-do="${d}" data-i="${i}" ${cs?'':'disabled'}>${t}</button>`).join('')}${i?`<button data-do="ref" data-i="${i}">Reference</button>`:''}</div>`;
+const modes=(i,cs)=>`<div class="modes">${[['flash','Flashcards'],['learn','Learn'],['test','Test']].map(([d,t])=>`<button data-do="${d}" data-i="${i}" ${cs?'':'disabled'}>${t}</button>`).join('')}${i?`<button data-do="ref" data-i="${i}">Reference</button>`:''}</div>${pracButton(i)}`;
 // Box a card lands in for Again, Hard, Good, Easy. 0 keeps it in today's session.
 const grade=c=>{const b=c.box||0;return[0,b,Math.min(b+1,7),Math.min(b+2,7)]};
 const unitTop=()=>{const total=of(S.i).length,[n,u]=tally(dueIn(S.i,true));return `<p><span class="new">${n} new</span>, <span class="due">${u} due</span>, ${total} in total</p>${modes(S.i,total)}<div class="row"><button class="go" data-do="study" data-i="${S.i}" ${n+u?'':'disabled'}>${n+u?'Review '+pl(n+u,'card'):'Nothing to review today'}</button><button class="t" data-do="up">Back</button></div>`};
@@ -124,7 +126,33 @@ const same=(said,a)=>{const x=plain(said);return !!x&&accepted(a).some(y=>x===y|
 const typable=a=>a.length<=28&&/^[A-Za-z0-9 ,.'()\/%-]+$/.test(a)&&a.split(' ').length<=3;
 const ask=id=>{const c=cards.get(id),w=wrong(id,3);
   if(!S.lv[id]&&w.length)return{id,t:'mc',opts:mix([c.a,...w])};return{id,t:typable(c.a)?'type':'self'}};
+// Random practice problems (problems.js) for a Math unit, or for every built-in unit in the course or subject on screen.
+const mathUnit=i=>{const d=decks.get(i);if(!d||typeof PROBLEMS==='undefined')return'';return PROBLEMS[i]?i:[...LIB.d].find(([k,l])=>PROBLEMS[k]&&l.name===d.name&&l.s===d.s)?.[0]||''};
+const topics=i=>(i?[i]:here().map(([k])=>k)).map(mathUnit).filter(Boolean);
+const pracButton=(i,label)=>topics(i).length?`<button data-do="prac" data-i="${i}" style="width:100%;min-height:58px;margin-bottom:10px">${label||'Random problems'}</button>`:'';
+// Every topic comes up before any repeats, and so does every kind of problem within a topic.
+const problems=(i,n)=>{const ids=topics(i),left={},out=[],seen=new Set();let bag=[];
+  for(let tries=0;out.length<n&&tries<n*20;tries++){if(!bag.length)bag=mix(ids);const u=bag.pop();if(!left[u]?.length)left[u]=mix(PROBLEMS[u]);const p=left[u].pop()();if(seen.has(p.q)){bag.push(u);continue}seen.add(p.q);
+    out.push({q:p.q,how:p.how,u,a:p.a.s||p.a,...(p.w?{opts:problemChoices(p)}:{n:p.a.n,p:p.a.p})})}
+  return out};
+// Shows exponents and matrices properly.
+const nice=t=>esc(t).replace(/\^\(([^()]*)\)|\^([\d.]+)/g,(_,a,b)=>`<sup>${a||b}</sup>`).replace(/\[(\[[^\[\]]*\](?:, \[[^\[\]]*\])*)\]/g,(_,b)=>{const r=b.slice(1,-1).split('], [').map(x=>x.split(', '));return `<span class="mx" role="img" aria-label="matrix with rows ${r.map(x=>x.join(', ')).join('; ')}" style="grid-template-columns:repeat(${r[0].length},auto)">${r.flat().map(x=>`<span>${x}</span>`).join('')}</span>`});
+// Reads 3, −2.5, 1,200, 3/4, 45%, $20 or x = 3. Gives null when it isn't a number.
+const readNum=t=>{const x=String(t).replace(/[−–—]/g,'-').replace(/^\s*[a-z]\s*=/i,'').replace(/[\s,$%°+]/g,'').replace(/(π|pi)$/i,''),k=x.match(/^(-?(?:\d+\.?\d*|\.\d+))(?:\/(-?(?:\d+\.?\d*|\.\d+)))?$/);if(!k||k[2]&&!+k[2])return null;return{v:k[1]/(k[2]||1),dp:k[2]?9:(k[1].split('.')[1]||'').length}};
+// A rounded answer may be off by one in the last place. An exact one may be a decimal rounded to 3 places or more.
+const rightNum=(x,q)=>q.p!=null?Math.abs(x.v-q.n)<=1.001*10**-q.p:Math.abs(x.v-q.n)<=1e-9*Math.max(1,Math.abs(q.n))||x.dp>=3&&Math.abs(x.v-q.n)<=.5001*10**-x.dp;
 const V={
+prac(){
+  if(!ready)return '<h1>Loading your units</h1>';
+  const back='<button class="t" data-do="out">Back</button>',name=S.i?decks.get(S.i)?.name:S.k||subName(S.s);
+  if(!S.qs)return `<h1>Random problems</h1><p>${esc(name)}. The numbers are new every time.</p><form id="pset"><fieldset><legend>How many problems</legend>${[5,10,20].map((n,i)=>`<label class="pick"><input type="radio" name="pn" id="pn${i}" value="${n}" ${i===1?'checked':''}>${n}</label>`).join('')}</fieldset><div class="row"><button class="go">Start</button>${back}</div></form>`;
+  const x=S.qs[S.at],n=S.qs.length,good=S.qs.filter(q=>q.ok).length;
+  if(!x){const bad=S.qs.filter(q=>!q.ok);return `<h1>You got ${good} of ${n}</h1><div class="bar"><i style="width:${100*good/n}%"></i></div><div class="row"><button class="go" data-do="pmore">New problems</button>${back}</div>${bad.length?`<h2>Problems you missed</h2><ul>${bad.map(q=>`<li><b>${nice(q.q)}</b><br>You said: ${nice(q.said||'nothing')}<br>Answer: ${nice(q.a)}<br>${nice(q.how)}</li>`).join('')}</ul>`:'<p style="margin-top:16px">Every one right.</p>'}`}
+  const done=x.ok!=null;
+  return `<div class="bar"><i style="width:${100*(S.at+(done?1:0))/n}%"></i></div><small>Problem ${S.at+1} of ${n}, ${good} right${S.i?'':'. '+esc(LIB.d.get(x.u).name)}</small><p class="pq">${nice(x.q)}</p>`+
+  (x.opts?x.opts.map((o,i)=>`<button class="opt ${done?(o===x.a?'yes':o===x.said?'no':''):''}" data-do="ppick" data-x="${i}" ${done?'disabled':''}>${i+1}. ${nice(o)}</button>`).join('')
+  :`<form id="pform" class="row"><input id="pa" aria-label="Your answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A number, like −2.5 or 3/4" value="${esc(x.said||'')}" ${done?'disabled':''} style="flex:1 1 200px;width:auto">${done?'':'<button class="go">Check</button><button type="button" class="t" data-do="pskip">Don\'t know</button>'}</form>`)+
+  `<div role="status" style="margin-top:16px">${done?`<p><b>${x.ok?'Correct.':'Not quite.'}</b> The answer is ${nice(x.a)}.</p><p>${nice(x.how)}</p>`:''}</div><div class="row">${done?`<button class="go" id="next" data-do="pnext">${S.at+1<n?'Next problem':'See your score'}</button>`:''}<button class="t" data-do="out">Stop here</button></div>`},
 home(){
   const n=allDue().length,un=inSub('none');
   return `<h1>Subjects</h1>${ready?'':'<p>Loading your courses.</p>'}<table id="units">${head('Course')}<tbody>`+Object.keys(SUBS).map(k=>`<tr><th scope="row"><button data-do="subj" data-i="${k}">${SUBS[k]}</button></th>${cells(subDue(k))}</tr>`+courseRows(k)).join('')+(un.length?`<tr><th scope="row" colspan="3" style="padding:10px 0;font-size:20px">No subject yet</th></tr>`+rows(un):'')+`</tbody></table><p></p>`+
@@ -132,7 +160,7 @@ home(){
 subj(){
   if(!ready)return `<h1>${subName(S.s)}</h1><p>Loading your courses.</p>`;
   const ds=inSub(S.s),n=subDue(S.s).length,lone=inCourse(S.s,'');
-  return `<h1>${subName(S.s)}</h1><table id="units">${head('Course')}<tbody>${courseRows(S.s,true)}</tbody></table>${lone.length?`<h2>Units not in a course yet</h2><p>Open one and pick its course under Unit settings.</p><table>${head('Unit')}<tbody>${rows(lone)}</tbody></table>`:''}<p></p><div class="row">${n?`<button class="go" data-do="studysub">Review ${pl(n,'card')}</button>`:''}<button class="t" data-do="home">All subjects</button></div>
+  return `<h1>${subName(S.s)}</h1><table id="units">${head('Course')}<tbody>${courseRows(S.s,true)}</tbody></table>${lone.length?`<h2>Units not in a course yet</h2><p>Open one and pick its course under Unit settings.</p><table>${head('Unit')}<tbody>${rows(lone)}</tbody></table>`:''}<p></p><div class="row">${n?`<button class="go" data-do="studysub">Review ${pl(n,'card')}</button>`:''}<button class="t" data-do="home">All subjects</button></div>${topics('').length?`<h2>Practice</h2>${pracButton('','Random problems from all of '+subName(S.s))}`:''}
   <h2>Add a course</h2><form id="cform" class="row"><input id="cn" aria-label="Course name" maxlength="60" placeholder="Course name" style="flex:1 1 180px;width:auto"><button>Add course</button></form>`},
 course(){
   if(!ready)return `<h1>${esc(S.k)}</h1><p>Loading your units.</p>`;
@@ -228,6 +256,11 @@ lnext(){const id=S.q.shift(),c=cards.get(id);
   else{S.lv[id]=0;S.miss++;(S.missed??={})[id]=1;S.q.splice(Math.min(3,S.q.length),0,id)}
   S.ask=null;draw();scrollTo(0,0);$('lt')?.focus()},
 test(i){if(scope(i).length)go({v:'test',i:i||''})},
+prac(i){if(topics(i||'').length)go({v:'prac',i:i||''})},
+pgo(n){go({v:'prac',i:S.i,n,at:0,qs:problems(S.i,n)});$('pa')?.focus()},pmore(){A.pgo(S.n)},
+pgrade(said,ok){Object.assign(S.qs[S.at],{said,ok});draw();$('next').focus()},
+ppick(_,x){const q=S.qs[S.at];A.pgrade(q.opts[+x],q.opts[+x]===q.a)},pskip(){A.pgrade('',false)},
+pnext(){S.at++;draw();scrollTo(0,0);$('pa')?.focus()},
 learnmissed(){A.learn(S.i,0,0,S.qs.filter(q=>!q.ok&&cards.has(q.k)).map(q=>q.k))},
 tright(_,x){S.qs[+x].ok=true;const y=scrollY;draw();scrollTo(0,y)},
 ren(){S.ren=!S.ren;const q=$('q').value,a=$('a').value;draw();$('q').value=q;$('a').value=a;$('ren')?.focus()},
@@ -250,6 +283,8 @@ document.addEventListener('input',e=>{if(e.target.id==='find')list();if(e.target
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.id;
   if(f==='renf'){const n=$('ren').value.trim();if(!n)return;save('d',S.i,{...decks.get(S.i),name:n});A.ren()}
   if(f==='lform'){S.ask.txt=$('lt').value.trim();if(S.ask.txt)A.lgrade(same(S.ask.txt,cards.get(S.q[0]).a))}
+  if(f==='pset')A.pgo(+m.querySelector('[name=pn]:checked').value);
+  if(f==='pform'){const said=$('pa').value.trim(),x=readNum(said);if(!x)return toast('Type the answer as a number, like 3, −2.5 or 3/4.');A.pgrade(said,rightNum(x,S.qs[S.at]))}
   if(f==='tset'){const n=+m.querySelector('[name=tn]:checked').value,types=['mc','tf','wr'].filter(k=>$('t-'+k).checked);if(!types.length)return toast('Pick at least one question type.');
     S.qs=mix(scope(S.i)).slice(0,n).map(([k,c],i)=>{const w=wrong(k,3),can=types.filter(t=>t==='wr'?typable(c.a)||types.length===1:w.length),t=can.length?can[i%can.length]:'wr',b={k,t,q:c.q,a:c.a};
       if(t==='mc')b.opts=mix([c.a,...w]);if(t==='tf'){b.say=Math.random()<.5?c.a:w[0];b.opts=['True','False']}return b});draw();scrollTo(0,0)}
@@ -266,7 +301,8 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=+e.key;
   if(S.v==='study'&&S.q.length){if((e.key===' '||e.key==='Enter'&&e.target.id==='card')&&!S.flip&&(e.target.id==='card'||e.target.tagName!=='BUTTON')){e.preventDefault();A.flip()}else if(S.flip&&k>=1&&k<=4)A.rate(0,k-1);else if(S.flip&&e.key===' '&&(e.target.id==='card'||e.target.tagName!=='BUTTON')){e.preventDefault();A.rate(0,2)}}
   else if(S.v==='flash'&&S.at<S.q.length){if(e.key==='ArrowRight')A.fwd();else if(e.key==='ArrowLeft')A.prev();else if((e.key===' '||e.key==='Enter')&&(e.target.id==='card'||e.target.tagName!=='BUTTON')){e.preventDefault();A.turn()}}
-  else if(S.v==='learn'&&S.ask?.t==='mc'&&S.ask.ok==null&&k>=1&&k<=S.ask.opts.length)A.lpick(0,k-1)});
+  else if(S.v==='learn'&&S.ask?.t==='mc'&&S.ask.ok==null&&k>=1&&k<=S.ask.opts.length)A.lpick(0,k-1);
+  else if(S.v==='prac'&&S.qs?.[S.at]?.opts&&S.qs[S.at].ok==null&&k>=1&&k<=S.qs[S.at].opts.length)A.ppick(0,k-1)});
 
 const start=async d=>{
   if(d?.S&&V[d.S.v]&&(!d.S.s||SUBS[d.S.s]))S=d.S;draw();
